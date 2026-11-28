@@ -1,13 +1,20 @@
-"""定位并加载本地 tui 库。
+"""定位并加载 tui 库。
 
-游戏工程与 tui 工程是兄弟目录:
+游戏工程自带一份打包好的 tui(``vendor/tui``),所以单目录即可运行:
 
-    projects/
-      tui/              <- 被使用、被改良的库
-      自动化游戏/        <- 本游戏
+    自动化游戏/
+      vendor/tui/       <- 打包进来的运行时 tui 0.2.0
+      game/tui_boot.py
 
-优先使用本地 tui(哪怕机器上另外装了一个旧版),允许用环境变量
-``TUI_PATH`` 覆盖;只有都找不到时才退回已安装的 ``tui`` 包。
+查找顺序:
+
+1. 环境变量 ``TUI_PATH``(可以是包含 ``tui/`` 的工程根,也可以是 ``tui/`` 包目录)
+2. ``vendor/tui``(打包副本,优先,保证游戏自包含)
+3. ``vendor``(如果 vendor 下直接是 tui 工程根)
+4. 同级 ``../tui``(开发时的原库,便于边改边测)
+5. 已安装的 ``tui`` 包
+
+只有全部找不到才抛 ImportError。
 """
 
 from __future__ import annotations
@@ -21,24 +28,35 @@ def _candidates():
     env = os.environ.get("TUI_PATH")
     if env:
         yield Path(env)
-    here = Path(__file__).resolve()
-    yield here.parent.parent.parent / "tui"        # projects/tui
-    yield here.parent.parent / "vendor" / "tui"    # 自动化游戏/vendor/tui
+    root = Path(__file__).resolve().parent.parent
+    yield root / "vendor" / "tui"      # 打包的包目录
+    yield root / "vendor"              # 包含 tui/ 的 vendor 根
+    yield root.parent / "tui"          # 同级 tui 工程(开发用)
+
+
+def _entry_for(path: Path) -> str | None:
+    """返回应加入 sys.path 的目录;``path`` 可以是工程根或 tui 包目录。"""
+    if (path / "tui" / "__init__.py").is_file():
+        return str(path)
+    if path.name == "tui" and (path / "__init__.py").is_file():
+        return str(path.parent)
+    return None
 
 
 def ensure_tui():
     errors = []
     for path in _candidates():
-        if (path / "tui" / "__init__.py").is_file():
-            entry = str(path)
-            if entry not in sys.path:
-                sys.path.insert(0, entry)
-            try:
-                import tui  # noqa: F401
-            except ImportError as exc:
-                errors.append("%s: %s" % (entry, exc))
-                continue
-            return
+        entry = _entry_for(path)
+        if entry is None:
+            continue
+        if entry not in sys.path:
+            sys.path.insert(0, entry)
+        try:
+            import tui  # noqa: F401
+        except ImportError as exc:
+            errors.append("%s: %s" % (entry, exc))
+            continue
+        return
     try:
         import tui  # noqa: F401
         return
@@ -46,6 +64,6 @@ def ensure_tui():
         pass
     detail = (";".join(errors) + ";") if errors else ""
     raise ImportError(
-        "找不到本地 tui 库。请把 tui 工程放在同级目录,或设置环境变量 TUI_PATH。"
-        + detail
+        "找不到 tui 库。游戏自带 vendor/tui;若被删除,请把 tui 工程放到同级目录,"
+        "或设置环境变量 TUI_PATH。" + detail
     )

@@ -14,8 +14,9 @@
 ## 运行
 
 要求:Windows(事件输入基于 `msvcrt`)、Python 3.10+,一个至少 **100×30** 的
-终端窗口(Windows Terminal / cmd / PowerShell 均可)。没有第三方依赖;游戏
-直接使用同级的 `tui` 工程(`..\tui`),也可以用环境变量 `TUI_PATH` 指定。
+终端窗口(Windows Terminal / cmd / PowerShell 均可)。没有第三方依赖;
+游戏自带打包好的 `tui 0.2.0`(`vendor/tui`),只拷这一个目录也能跑;
+开发时仍可用环境变量 `TUI_PATH` 指定。
 
 ```bat
 :: 直接玩(自动读取 save.json)
@@ -108,7 +109,7 @@ python main.py --dump --advance 600
 ## 测试
 
 ```bat
-:: 游戏(62 个用例:数值、调度、代理、电力、物流、存档、UI、无头 CLI、自动通关)
+:: 游戏(65 个用例:数值、调度、代理、电力、物流、存档、UI、无头 CLI、自动通关)
 python -m unittest discover -s tests -t .
 
 :: tui 库(88 个用例)
@@ -130,7 +131,10 @@ game/
   data.py               物品/配方/机器/科技/目标(纯数据)
   sim.py                仓库、任务、调度器、代理、电力/流体/物流、存档
   ui.py                 面板、弹窗、键位、实时循环
-  tui_boot.py           定位同级 ../tui
+  tui_boot.py           定位 vendor/tui(可回退 ../tui 或 TUI_PATH)
+vendor/
+  tui/                  打包的 tui 0.2.0 运行时(自包含)
+  README.md             来源与刷新方式
 tests/
   test_data.py          数据完整性(物品/配方/机器/科技/目标)
   test_sim.py           模拟核心
@@ -140,13 +144,15 @@ tests/
 
 ## 对 tui 的改动
 
-游戏开发中实际使用并改良了 `../tui`(0.2.0):
+游戏开发中实际使用并改良了 `../tui`(0.2.0),并把它的运行时打包进
+`vendor/tui`,所以游戏目录自包含:
 
 - `App(on_tick=...)`:按 `tick` 周期调用回调并重绘,游戏实时时钟的基础。
 - `ListBox` + `ListState`:可选择列表,方向键/翻页/回车回调/滚动夹紧。
 - `Bar` / `bar_cells`:单行进度条。
 - `Screen.write_parts`:一行内多段样式,配中文宽字符裁剪。
 - 配套 18 个新测试(总计 88 个,全绿)。
+- 刷新打包副本:`copy /Y ..\tui\tui\*.py vendor\tui\`,详见 `vendor/README.md`。
 
 ## 已知限制 / 下一步
 

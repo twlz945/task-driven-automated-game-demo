@@ -1,5 +1,6 @@
 import os
 import random
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -255,6 +256,46 @@ class TestRealtime(unittest.TestCase):
         h.ui.close_modal()
         h.draw()
         self.assertIn("任务队列", h.text())
+
+
+class TestVendoredTui(unittest.TestCase):
+    def test_game_uses_the_vendored_copy(self):
+        root = Path(__file__).resolve().parent.parent
+        pkg = (root / "vendor" / "tui").resolve()
+        self.assertTrue((pkg / "__init__.py").is_file())
+        self.assertEqual(tui.__version__, "0.2.0")
+        self.assertEqual(Path(tui.__file__).resolve().parent, pkg)
+
+    def test_entry_detection_accepts_package_dir_and_root(self):
+        from game import tui_boot
+
+        root = Path(__file__).resolve().parent.parent
+        self.assertEqual(
+            Path(tui_boot._entry_for(root / "vendor" / "tui")).resolve(),
+            (root / "vendor").resolve())
+        self.assertEqual(
+            Path(tui_boot._entry_for(root / "vendor")).resolve(),
+            (root / "vendor").resolve())
+
+
+class TestStandalone(unittest.TestCase):
+    def test_runs_from_a_copied_game_directory_only(self):
+        """把 main/game/vendor 拷到没有同级 tui 的目录,仍能无头启动。"""
+        root = Path(__file__).resolve().parent.parent
+        ignore = shutil.ignore_patterns("__pycache__", "*.pyc")
+        with tempfile.TemporaryDirectory() as td:
+            dst = Path(td) / "game_only"
+            dst.mkdir()
+            shutil.copy2(root / "main.py", dst / "main.py")
+            shutil.copytree(root / "game", dst / "game", ignore=ignore)
+            shutil.copytree(root / "vendor", dst / "vendor", ignore=ignore)
+            out = subprocess.run(
+                [sys.executable, "main.py", "--dump", "--new", "--no-save",
+                 "--width", "100", "--height", "30"],
+                cwd=dst, capture_output=True, timeout=60)
+        self.assertEqual(out.returncode, 0,
+                         out.stderr.decode("utf-8", "replace"))
+        self.assertIn("格雷风工厂", out.stdout.decode("utf-8"))
 
 
 class TestCLI(unittest.TestCase):
