@@ -11,7 +11,7 @@
 
 ![alt text](image/image.png)
 
-> 笔记原文:`Obsidian Vault/游戏开发/开发记录/格雷风工厂游戏 手写草稿本整理.md`
+> 笔记原文:[https://github.com/twlz945/My-Obsidian-notes/blob/main/游戏开发/开发记录/格雷风工厂游戏%20手写草稿本整理.md]
 
 ## 运行
 
